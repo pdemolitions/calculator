@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
 type View = "user" | "login" | "admin";
-type CalcMode = "USD" | "EUR";
+type CalcMode = "USD_BCV" | "EUR_BCV" | "INTERVENCION";
 
 interface AppConfig {
   iconUrl: string;
@@ -85,7 +85,7 @@ export default function Converter() {
   const [liveUsd, setLiveUsd] = useState<number>(0);
   const [liveEur, setLiveEur] = useState<number>(0);
   const [statusText, setStatusText] = useState("Panel de Control Activo");
-  const [calcMode, setCalcMode] = useState<CalcMode>("USD");
+  const [calcMode, setCalcMode] = useState<CalcMode>("INTERVENCION");
   const [divisa, setDivisa] = useState("");
   const [bs, setBs] = useState("");
 
@@ -102,7 +102,15 @@ export default function Converter() {
 
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const activeRate = calcMode === "USD" ? config.intervencion : config.eur;
+  const activeRate =
+    calcMode === "INTERVENCION"
+      ? config.intervencion
+      : calcMode === "USD_BCV"
+      ? liveUsd
+      : liveEur;
+
+  const activeLabel =
+    calcMode === "EUR_BCV" ? "EUR" : "USD";
 
   // ── API fetch ──────────────────────────────────────────────────────────
   const fetchRates = useCallback(async () => {
@@ -145,7 +153,12 @@ export default function Converter() {
 
   function switchCalcMode(mode: CalcMode) {
     setCalcMode(mode);
-    const newRate = mode === "USD" ? config.intervencion : config.eur;
+    const newRate =
+      mode === "INTERVENCION"
+        ? config.intervencion
+        : mode === "USD_BCV"
+        ? liveUsd
+        : liveEur;
     if (newRate > 0 && divisa !== "") {
       setBs((parseFloat(divisa) * newRate).toFixed(2));
     }
@@ -216,22 +229,54 @@ export default function Converter() {
             </div>
           </div>
 
-          {/* Live rates grid */}
-          <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700/50 text-center">
-              <span className="text-[9px] font-bold text-slate-500 uppercase block mb-1">Dólar BCV</span>
+          {/* Live rates grid — click to select */}
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <button
+              onClick={() => switchCalcMode("USD_BCV")}
+              className={`p-4 rounded-2xl border text-center transition-all ${
+                calcMode === "USD_BCV"
+                  ? "bg-blue-600/20 border-blue-500 shadow-lg shadow-blue-900/30"
+                  : "bg-slate-800/40 border-slate-700/50 hover:border-slate-600"
+              }`}
+            >
+              <span className={`text-[9px] font-bold uppercase block mb-1 ${calcMode === "USD_BCV" ? "text-blue-400" : "text-slate-500"}`}>
+                Dólar BCV
+              </span>
               <span className="text-xl font-black text-white italic">{fmt(liveUsd)}</span>
-            </div>
-            <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700/50 text-center">
-              <span className="text-[9px] font-bold text-slate-500 uppercase block mb-1">Euro BCV</span>
+              {calcMode === "USD_BCV" && (
+                <span className="text-[7px] font-black text-blue-400 uppercase tracking-widest block mt-1">● Activo</span>
+              )}
+            </button>
+            <button
+              onClick={() => switchCalcMode("EUR_BCV")}
+              className={`p-4 rounded-2xl border text-center transition-all ${
+                calcMode === "EUR_BCV"
+                  ? "bg-blue-600/20 border-blue-500 shadow-lg shadow-blue-900/30"
+                  : "bg-slate-800/40 border-slate-700/50 hover:border-slate-600"
+              }`}
+            >
+              <span className={`text-[9px] font-bold uppercase block mb-1 ${calcMode === "EUR_BCV" ? "text-blue-400" : "text-slate-500"}`}>
+                Euro BCV
+              </span>
               <span className="text-xl font-black text-white italic">{fmt(liveEur)}</span>
-            </div>
+              {calcMode === "EUR_BCV" && (
+                <span className="text-[7px] font-black text-blue-400 uppercase tracking-widest block mt-1">● Activo</span>
+              )}
+            </button>
           </div>
 
-          {/* Intervención display */}
-          <div className="bg-gradient-to-b from-blue-600/10 to-transparent p-6 rounded-3xl mb-6 border border-blue-500/20 text-center">
+          {/* Intervención — click to select */}
+          <button
+            onClick={() => switchCalcMode("INTERVENCION")}
+            className={`w-full p-6 rounded-3xl mb-6 border text-center transition-all ${
+              calcMode === "INTERVENCION"
+                ? "bg-gradient-to-b from-blue-600/20 to-transparent border-blue-500 shadow-lg shadow-blue-900/30"
+                : "bg-gradient-to-b from-blue-600/10 to-transparent border-blue-500/20 hover:border-blue-500/50"
+            }`}
+          >
             <span className="text-blue-400 block text-[10px] font-bold uppercase mb-1 tracking-widest">
               Intervención Digital ($)
+              {calcMode === "INTERVENCION" && <span className="ml-2">● Activo</span>}
             </span>
             <div className="flex items-center justify-center gap-1">
               <span className="text-5xl font-black text-white italic tracking-tighter">
@@ -239,7 +284,7 @@ export default function Converter() {
               </span>
               <span className="text-blue-500 font-bold ml-1">Bs</span>
             </div>
-          </div>
+          </button>
 
           {/* Inputs */}
           <div className="space-y-3">
@@ -252,7 +297,7 @@ export default function Converter() {
                 className="w-full bg-slate-800/80 p-5 pr-16 rounded-2xl border border-slate-700 outline-none focus:border-blue-500 text-3xl font-bold text-white placeholder:text-slate-700"
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 font-black text-sm select-none">
-                {calcMode}
+                {activeLabel}
               </span>
             </div>
             <div className="relative">
@@ -269,25 +314,10 @@ export default function Converter() {
             </div>
           </div>
 
-          {/* Mode toggle */}
-          <div className="mt-6 flex bg-slate-950 p-1 rounded-2xl border border-slate-800">
-            <button
-              onClick={() => switchCalcMode("USD")}
-              className={`flex-1 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
-                calcMode === "USD" ? "bg-blue-600 text-white shadow-lg" : "text-slate-500 hover:text-slate-300"
-              }`}
-            >
-              Usar Dólar Intervención
-            </button>
-            <button
-              onClick={() => switchCalcMode("EUR")}
-              className={`flex-1 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
-                calcMode === "EUR" ? "bg-blue-600 text-white shadow-lg" : "text-slate-500 hover:text-slate-300"
-              }`}
-            >
-              Usar Euro Oficial
-            </button>
-          </div>
+          {/* Hint */}
+          <p className="mt-4 text-center text-[8px] text-slate-700 font-bold uppercase tracking-widest">
+            Toca una tasa para usarla en el cálculo
+          </p>
         </div>
       )}
 
