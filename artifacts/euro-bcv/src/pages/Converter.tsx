@@ -11,8 +11,8 @@ interface AppConfig {
 }
 
 const STORAGE_KEY = "mmstock_config";
-const ADMIN_USER = "admin";
-const ADMIN_PASS = "mmstock";
+const ADMIN_USER = "pdroguanchez";
+const ADMIN_PASS = "candanga2021";
 
 const DEFAULT_CONFIG: AppConfig = {
   iconUrl: "",
