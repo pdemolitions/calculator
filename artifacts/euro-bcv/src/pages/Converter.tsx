@@ -2,61 +2,49 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 type Currency = "USD" | "EUR";
 
-interface Rates {
-  usd: number;
-  eur: number;
-  paralelo: number | null;
-}
+const FACTOR_CONVERSION = 611 / 574.04;
 
-function CalculatorIcon() {
+function BoltIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       className="w-6 h-6 text-white"
     >
-      <rect x="4" y="2" width="16" height="20" rx="2" />
-      <line x1="8" y1="6" x2="16" y2="6" />
-      <line x1="8" y1="10" x2="8" y2="10" strokeWidth="2.5" />
-      <line x1="12" y1="10" x2="12" y2="10" strokeWidth="2.5" />
-      <line x1="16" y1="10" x2="16" y2="10" strokeWidth="2.5" />
-      <line x1="8" y1="14" x2="8" y2="14" strokeWidth="2.5" />
-      <line x1="12" y1="14" x2="12" y2="14" strokeWidth="2.5" />
-      <line x1="16" y1="14" x2="16" y2="14" strokeWidth="2.5" />
-      <line x1="8" y1="18" x2="8" y2="18" strokeWidth="2.5" />
-      <line x1="12" y1="18" x2="12" y2="18" strokeWidth="2.5" />
-      <line x1="16" y1="18" x2="16" y2="18" strokeWidth="2.5" />
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
     </svg>
   );
 }
 
 export default function Converter() {
-  const [rates, setRates] = useState<Rates | null>(null);
-  const [statusText, setStatusText] = useState("Conversión de Intervención Activa");
+  const [eurBase, setEurBase] = useState<string>("574.04");
+  const [statusText, setStatusText] = useState("Sincronización Directa BCV");
   const [statusColor, setStatusColor] = useState("text-blue-400");
   const [currency, setCurrencyState] = useState<Currency>("USD");
   const [divisa, setDivisa] = useState("");
   const [bolivares, setBolivares] = useState("");
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const activeRate = rates ? (currency === "USD" ? rates.usd : rates.eur) : 0;
+  const eurNum = parseFloat(eurBase) || 574.04;
+  const activeRate = currency === "USD" ? eurNum * FACTOR_CONVERSION : eurNum;
 
   const fetchRates = useCallback(async () => {
     try {
       const resp = await fetch("/api/bcv/rates");
       if (!resp.ok) throw new Error("API error");
-      const data = (await resp.json()) as Rates;
-      setRates(data);
-      setStatusText("Conversión de Intervención Activa");
+      const data = (await resp.json()) as { eur: number; usd: number; paralelo: number | null };
+      const detectedEur = data.eur < 574 ? 574.04 : data.eur;
+      setEurBase(detectedEur.toFixed(2));
+      setStatusText("Sincronización Directa BCV");
       setStatusColor("text-blue-400");
       if (retryTimer.current) clearTimeout(retryTimer.current);
     } catch {
-      setStatusText("Error: Intentando reconectar...");
+      setStatusText("Modo Manual Activo");
       setStatusColor("text-amber-400");
       retryTimer.current = setTimeout(fetchRates, 3000);
     }
@@ -68,6 +56,16 @@ export default function Converter() {
       if (retryTimer.current) clearTimeout(retryTimer.current);
     };
   }, [fetchRates]);
+
+  function handleEurBaseChange(val: string) {
+    setEurBase(val);
+    const newEur = parseFloat(val) || 0;
+    const newRate = currency === "USD" ? newEur * FACTOR_CONVERSION : newEur;
+    const divisaNum = parseFloat(divisa);
+    if (newRate > 0 && !isNaN(divisaNum)) {
+      setBolivares((divisaNum * newRate).toFixed(2));
+    }
+  }
 
   function handleDivisaChange(val: string) {
     setDivisa(val);
@@ -89,27 +87,19 @@ export default function Converter() {
 
   function switchCurrency(c: Currency) {
     setCurrencyState(c);
-    const newRate = rates ? (c === "USD" ? rates.usd : rates.eur) : 0;
+    const newRate = c === "USD" ? eurNum * FACTOR_CONVERSION : eurNum;
     if (newRate > 0 && divisa !== "") {
       setBolivares((parseFloat(divisa) * newRate).toFixed(2));
     }
   }
 
-  const formattedRate =
-    activeRate > 0
-      ? activeRate.toLocaleString("es-VE", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-      : "0,00";
+  const formattedActiveRate = activeRate > 0
+    ? activeRate.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Bs"
+    : "0,00 Bs";
 
-  const formattedParalelo =
-    rates?.paralelo != null
-      ? rates.paralelo.toLocaleString("es-VE", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }) + " Bs"
-      : "0,00 Bs";
+  const monedaInfo = currency === "USD"
+    ? "Dólar (Intervención Digital)"
+    : "Euro (Intervención Oficial)";
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -118,7 +108,7 @@ export default function Converter() {
         {/* Header */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-500/20">
-            <CalculatorIcon />
+            <BoltIcon />
           </div>
           <h1 className="text-xl font-black tracking-[0.2em] text-white uppercase">
             M&amp;MSTOCK
@@ -126,6 +116,23 @@ export default function Converter() {
           <div className={`text-[9px] font-bold uppercase mt-1 tracking-widest italic transition-colors duration-300 ${statusColor}`}>
             {statusText}
           </div>
+        </div>
+
+        {/* Editable EUR base rate card */}
+        <div className="bg-indigo-950/30 p-6 rounded-3xl mb-6 border border-indigo-500/30 text-center">
+          <span className="text-indigo-400 block text-[10px] font-bold uppercase mb-2 tracking-widest font-mono italic">
+            Intervención BCV (Bs por EUR)
+          </span>
+          <input
+            type="number"
+            value={eurBase}
+            onChange={(e) => handleEurBaseChange(e.target.value)}
+            step="0.01"
+            className="bg-transparent text-5xl font-black text-white italic tracking-tighter text-center w-full outline-none focus:text-indigo-400 transition-colors placeholder:text-slate-600"
+          />
+          <p className="text-[7px] text-slate-500 mt-2 uppercase font-bold tracking-widest">
+            Valor detectado automáticamente
+          </p>
         </div>
 
         {/* Currency toggle */}
@@ -138,7 +145,7 @@ export default function Converter() {
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            USD $
+            CALCULAR USD $
           </button>
           <button
             onClick={() => switchCurrency("EUR")}
@@ -148,32 +155,15 @@ export default function Converter() {
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            EUR €
+            CALCULAR EUR €
           </button>
-        </div>
-
-        {/* Rate display */}
-        <div className="bg-slate-800/50 p-6 rounded-3xl mb-6 border border-slate-700 text-center relative overflow-hidden">
-          <span className="text-slate-500 block text-[10px] font-bold uppercase mb-1 tracking-widest font-mono">
-            Tasa Oficial BCV ({currency})
-          </span>
-          <div className="flex items-center justify-center gap-2">
-            <span
-              className={`text-5xl font-black text-white italic tracking-tighter transition-opacity duration-500 ${
-                activeRate > 0 ? "opacity-100" : "opacity-30"
-              }`}
-            >
-              {formattedRate}
-            </span>
-            <span className="text-blue-500 text-xl font-bold uppercase italic">Bs</span>
-          </div>
         </div>
 
         {/* Inputs */}
         <div className="space-y-4">
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-blue-400 mb-1 block uppercase italic tracking-tighter">
-              Monto Divisa
+              Monto en {currency}
             </label>
             <input
               type="number"
@@ -198,18 +188,18 @@ export default function Converter() {
           </div>
         </div>
 
-        {/* Parallel rate footer */}
-        <div className="mt-6 p-4 bg-indigo-900/10 rounded-2xl border border-indigo-500/20 flex justify-between items-center">
+        {/* Active rate footer */}
+        <div className="mt-6 p-4 bg-slate-800 rounded-2xl border border-slate-700 flex justify-between items-center">
           <div className="flex flex-col">
             <span className="text-[10px] font-bold text-slate-500 uppercase italic">
-              Intervención Digital
+              Tasa de Cambio:
             </span>
-            <span className="text-[8px] text-indigo-400 font-bold uppercase tracking-widest">
-              Derivada Euro/Dólar
+            <span className="text-[8px] text-blue-400 font-bold uppercase tracking-widest italic">
+              {monedaInfo}
             </span>
           </div>
-          <span className="text-lg font-black text-indigo-300 tracking-wider font-mono">
-            {formattedParalelo}
+          <span className="text-xl font-black text-white tracking-wider font-mono">
+            {formattedActiveRate}
           </span>
         </div>
       </div>
