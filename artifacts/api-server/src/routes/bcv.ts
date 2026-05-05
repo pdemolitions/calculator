@@ -2,43 +2,43 @@ import { Router } from "express";
 
 const router = Router();
 
-router.get("/bcv/euro", async (req, res) => {
-  const sources: Array<() => Promise<number>> = [
-    async () => {
-      const resp = await fetch("https://open.er-api.com/v6/latest/EUR");
-      if (!resp.ok) throw new Error("ExchangeRate API failed");
-      const data = (await resp.json()) as {
-        result: string;
-        rates: Record<string, number>;
-      };
-      if (data.result !== "success") throw new Error("Bad result");
-      const rate = data.rates["VES"];
-      if (!rate) throw new Error("VES rate not found");
-      return rate;
-    },
-    async () => {
-      const resp = await fetch(
-        "https://api.frankfurter.app/latest?from=EUR&to=VES"
-      );
-      if (!resp.ok) throw new Error("Frankfurter API failed");
-      const data = (await resp.json()) as { rates: Record<string, number> };
-      const rate = data.rates["VES"];
-      if (!rate) throw new Error("VES rate not found");
-      return rate;
-    },
-  ];
+router.get("/bcv/rates", async (req, res) => {
+  try {
+    const [erResp, dolarResp] = await Promise.all([
+      fetch("https://open.er-api.com/v6/latest/USD"),
+      fetch("https://ve.dolarapi.com/v1/dolares"),
+    ]);
 
-  for (const source of sources) {
-    try {
-      const rate = await source();
-      res.json({ rate });
-      return;
-    } catch {
-      // try next source
+    if (!erResp.ok) throw new Error("ExchangeRate API failed");
+    const erData = (await erResp.json()) as {
+      result: string;
+      rates: Record<string, number>;
+    };
+    if (erData.result !== "success") throw new Error("Bad result from ExchangeRate API");
+
+    const usdToVes = erData.rates["VES"];
+    const eurToVes = erData.rates["VES"] / erData.rates["EUR"];
+    if (!usdToVes) throw new Error("VES rate not found");
+
+    let paralelo: number | null = null;
+    if (dolarResp.ok) {
+      try {
+        const dolarData = (await dolarResp.json()) as Array<{
+          nombre: string;
+          promedio: number;
+        }>;
+        const paraleloEntry = dolarData.find((d) => d.nombre === "Paralelo");
+        if (paraleloEntry) paralelo = paraleloEntry.promedio;
+      } catch {
+        // ignore, paralelo is optional
+      }
     }
-  }
 
-  res.status(502).json({ error: "No se pudo obtener la tasa del BCV." });
+    res.json({ usd: usdToVes, eur: eurToVes, paralelo });
+  } catch (err) {
+    req.log.error({ err }, "Failed to fetch BCV rates");
+    res.status(502).json({ error: "No se pudo obtener las tasas." });
+  }
 });
 
 export default router;
