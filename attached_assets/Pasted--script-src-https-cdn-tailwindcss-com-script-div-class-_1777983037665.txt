@@ -1,0 +1,116 @@
+<script src="https://cdn.tailwindcss.com"></script>
+
+<div class="bg-slate-900 flex items-center justify-center min-h-screen p-4 font-sans text-slate-800">
+    <div class="bg-white w-full max-w-md p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden">
+        
+        <div class="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full -mr-16 -mt-16 z-0"></div>
+
+        <div class="relative z-10">
+            <div class="text-center mb-6">
+                <h1 class="text-2xl font-black tracking-tighter">CALCULADORA BCV</h1>
+                <div id="status" class="inline-block px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-600 uppercase mt-2 tracking-widest">
+                    ⏳ Sincronizando...
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-blue-600 to-indigo-700 p-6 rounded-3xl mb-8 shadow-xl shadow-blue-200 text-center">
+                <span class="text-blue-100 block text-xs font-bold uppercase mb-1 opacity-80">Euro Oficial (BCV)</span>
+                <div class="flex items-center justify-center gap-2">
+                    <span id="tasa-val" class="text-5xl font-black text-white italic">0,00</span>
+                    <span class="text-blue-200 text-xl font-bold">Bs</span>
+                </div>
+                <p id="update-time" class="text-[9px] text-blue-200 mt-2 font-medium opacity-70 italic"></p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="relative">
+                    <label class="text-[10px] font-black text-slate-400 ml-4 mb-1 block uppercase">Cantidad en Euros</label>
+                    <input type="number" id="euros" placeholder="0.00" 
+                        class="w-full p-5 bg-slate-50 rounded-2xl border-2 border-slate-100 focus:border-blue-500 focus:bg-white text-2xl font-bold outline-none transition-all">
+                    <span class="absolute right-5 top-10 text-slate-300 font-bold">€</span>
+                </div>
+                
+                <div class="relative">
+                    <label class="text-[10px] font-black text-slate-400 ml-4 mb-1 block uppercase">Resultado en Bolívares</label>
+                    <input type="number" id="bolivares" placeholder="0.00" 
+                        class="w-full p-5 bg-slate-50 rounded-2xl border-2 border-slate-100 focus:border-emerald-500 focus:bg-white text-2xl font-bold outline-none transition-all">
+                    <span class="absolute right-5 top-10 text-slate-300 font-bold">Bs</span>
+                </div>
+            </div>
+
+            <p class="text-center text-[10px] text-slate-400 mt-8 font-medium">
+                Los datos se actualizan automáticamente cada vez que abres la app.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let tasaEuro = 0;
+    const elTasa = document.getElementById('tasa-val');
+    const elStatus = document.getElementById('status');
+    const elTime = document.getElementById('update-time');
+    const inEuros = document.getElementById('euros');
+    const inBs = document.getElementById('bolivares');
+
+    // FUENTE 1: DolarApi (La más rápida)
+    async function trySource1() {
+        const resp = await fetch('https://ve.dolarapi.com/v1/dolares/euro');
+        const data = await resp.json();
+        return data.promedio;
+    }
+
+    // FUENTE 2: PyDolar (Respaldo por si la primera falla)
+    async function trySource2() {
+        const resp = await fetch('https://pydolarvenezuela-api.vercel.app/api/v1/dollar/page?page=bcv');
+        const data = await resp.json();
+        return data.monitors.eur.price;
+    }
+
+    async function obtenerTasaAutomatica() {
+        try {
+            // Intento 1
+            console.log("Intentando Fuente 1...");
+            tasaEuro = await trySource1();
+            aplicarTasa("Fuente A");
+        } catch (e1) {
+            console.warn("Fuente 1 falló, intentando Fuente 2...");
+            try {
+                // Intento 2
+                tasaEuro = await trySource2();
+                aplicarTasa("Fuente B");
+            } catch (e2) {
+                // Si todo falla
+                elTasa.innerText = "Error";
+                elStatus.innerText = "Sin conexión";
+                elStatus.className = "inline-block px-3 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-600 uppercase mt-2 tracking-widest";
+            }
+        }
+    }
+
+    function aplicarTasa(fuente) {
+        elTasa.innerText = tasaEuro.toLocaleString('es-VE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        elStatus.innerText = "● Conectado";
+        elStatus.className = "inline-block px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-600 uppercase mt-2 tracking-widest";
+        elTime.innerText = "Verificado hoy: " + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        
+        // Si el usuario ya escribió algo antes de cargar la tasa, calcularlo
+        recalcular();
+    }
+
+    function recalcular() {
+        if(tasaEuro > 0 && inEuros.value !== "") {
+            inBs.value = (parseFloat(inEuros.value) * tasaEuro).toFixed(2);
+        }
+    }
+
+    inEuros.oninput = recalcular;
+    inBs.oninput = () => {
+        if(tasaEuro > 0 && inBs.value !== "") {
+            inEuros.value = (parseFloat(inBs.value) / tasaEuro).toFixed(2);
+        }
+    };
+
+    // Iniciar automáticamente
+    obtenerTasaAutomatica();
+</script>
