@@ -217,11 +217,11 @@ export default function Converter() {
           {/* Header */}
           <div className="text-center mb-6">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-500/20 overflow-hidden">
-              {config.iconUrl ? (
-                <img src={config.iconUrl} alt="icon" className="w-full h-full object-cover" />
-              ) : (
-                <CalculatorIcon className="w-7 h-7 text-white" />
-              )}
+              <img
+                src={config.iconUrl || "/logo.jpg"}
+                alt="icon"
+                className="w-full h-full object-cover"
+              />
             </div>
             <h1 className="text-xl font-black tracking-[0.2em] text-white uppercase">M&amp;MSTOCK</h1>
             <div className="text-[9px] font-bold text-blue-400 uppercase mt-1 tracking-widest italic">
