@@ -1,7 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 type Currency = "USD" | "EUR";
-type Status = "syncing" | "ready" | "error";
 
 interface Rates {
   usd: number;
@@ -9,32 +8,36 @@ interface Rates {
   paralelo: number | null;
 }
 
-function ChartLineIcon() {
+function BankIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className="w-6 h-6 text-white"
     >
-      <line x1="18" y1="20" x2="18" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="6" y1="20" x2="6" y2="14" />
-      <line x1="2" y1="20" x2="22" y2="20" />
+      <line x1="3" y1="22" x2="21" y2="22" />
+      <line x1="6" y1="18" x2="6" y2="11" />
+      <line x1="10" y1="18" x2="10" y2="11" />
+      <line x1="14" y1="18" x2="14" y2="11" />
+      <line x1="18" y1="18" x2="18" y2="11" />
+      <polygon points="12 2 2 7 22 7" />
     </svg>
   );
 }
 
 export default function Converter() {
   const [rates, setRates] = useState<Rates | null>(null);
-  const [status, setStatus] = useState<Status>("syncing");
+  const [statusText, setStatusText] = useState("Datos Oficiales BCV");
+  const [statusColor, setStatusColor] = useState("text-indigo-400");
   const [currency, setCurrencyState] = useState<Currency>("USD");
   const [divisa, setDivisa] = useState("");
   const [bolivares, setBolivares] = useState("");
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeRate = rates ? (currency === "USD" ? rates.usd : rates.eur) : 0;
 
@@ -44,14 +47,21 @@ export default function Converter() {
       if (!resp.ok) throw new Error("API error");
       const data = (await resp.json()) as Rates;
       setRates(data);
-      setStatus("ready");
+      setStatusText("Sincronizado con BCV ✓");
+      setStatusColor("text-emerald-400");
+      if (retryTimer.current) clearTimeout(retryTimer.current);
     } catch {
-      setStatus("error");
+      setStatusText("Reintentando conexión...");
+      setStatusColor("text-amber-400");
+      retryTimer.current = setTimeout(fetchRates, 5000);
     }
   }, []);
 
   useEffect(() => {
     fetchRates();
+    return () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
   }, [fetchRates]);
 
   function handleDivisaChange(val: string) {
@@ -82,13 +92,19 @@ export default function Converter() {
 
   const formattedRate =
     activeRate > 0
-      ? activeRate.toFixed(4).replace(".", ",")
-      : "0,0000";
+      ? activeRate.toLocaleString("es-VE", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : "0,00";
 
   const formattedParalelo =
     rates?.paralelo != null
-      ? rates.paralelo.toFixed(2).replace(".", ",") + " Bs"
-      : "--.---- Bs";
+      ? rates.paralelo.toLocaleString("es-VE", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }) + " Bs"
+      : "--,-- Bs";
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -96,20 +112,16 @@ export default function Converter() {
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-900/20">
-            <ChartLineIcon />
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-500/20">
+            <BankIcon />
           </div>
-          <h1 className="text-xl font-black tracking-[0.2em] text-white">
+          <h1 className="text-xl font-black tracking-[0.2em] text-white uppercase">
             M&amp;MSTOCK
           </h1>
           <div
-            className={`text-[9px] font-bold uppercase mt-1 tracking-widest italic transition-colors duration-300 ${
-              status === "error" ? "text-red-400" : "text-blue-400"
-            }`}
+            className={`text-[9px] font-bold uppercase mt-1 tracking-widest italic transition-colors duration-300 ${statusColor}`}
           >
-            {status === "error"
-              ? "Error de Datos"
-              : "Sincronización en Tiempo Real"}
+            {statusText}
           </div>
         </div>
 
@@ -144,19 +156,19 @@ export default function Converter() {
           </span>
           <div className="flex items-center justify-center gap-2">
             <span
-              className={`text-4xl font-black text-white italic tracking-tighter transition-opacity duration-500 ${
+              className={`text-5xl font-black text-white italic tracking-tighter transition-opacity duration-500 ${
                 activeRate > 0 ? "opacity-100" : "opacity-30"
               }`}
             >
               {formattedRate}
             </span>
-            <span className="text-blue-500 text-lg font-bold uppercase">Bs</span>
+            <span className="text-blue-500 text-xl font-bold uppercase">Bs</span>
           </div>
         </div>
 
         {/* Inputs */}
         <div className="space-y-4">
-          <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
+          <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-blue-400 mb-1 block uppercase italic tracking-tighter">
               Cantidad ({currency})
             </label>
@@ -165,20 +177,20 @@ export default function Converter() {
               value={divisa}
               onChange={(e) => handleDivisaChange(e.target.value)}
               placeholder="0.00"
-              className="w-full bg-transparent text-2xl font-bold outline-none text-white placeholder:text-slate-600"
+              className="w-full bg-transparent text-3xl font-bold outline-none text-white placeholder:text-slate-600"
             />
           </div>
 
-          <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 focus-within:border-emerald-500 transition-all shadow-sm">
+          <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-emerald-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-emerald-400 mb-1 block uppercase italic tracking-tighter">
-              Total en Bolívares
+              Total Bolívares
             </label>
             <input
               type="number"
               value={bolivares}
               onChange={(e) => handleBolivaresChange(e.target.value)}
               placeholder="0.00"
-              className="w-full bg-transparent text-2xl font-bold outline-none text-white placeholder:text-slate-600"
+              className="w-full bg-transparent text-3xl font-bold outline-none text-white placeholder:text-slate-600"
             />
           </div>
         </div>
@@ -187,11 +199,11 @@ export default function Converter() {
         <div className="mt-6 p-4 bg-indigo-900/10 rounded-2xl border border-indigo-500/20 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse" />
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight italic">
               Intervención Digital:
             </span>
           </div>
-          <span className="text-xs font-black text-indigo-300 tracking-wider font-mono">
+          <span className="text-sm font-black text-indigo-300 tracking-wider font-mono">
             {formattedParalelo}
           </span>
         </div>
