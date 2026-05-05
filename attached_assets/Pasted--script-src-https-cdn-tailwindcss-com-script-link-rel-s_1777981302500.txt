@@ -1,0 +1,111 @@
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<div class="bg-slate-950 flex items-center justify-center min-h-screen p-4 font-sans text-slate-100">
+    <div class="bg-slate-900 w-full max-w-md p-6 rounded-[2.5rem] shadow-2xl border border-slate-800 relative">
+        
+        <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-900/20">
+                <i class="fas fa-chart-line text-xl text-white"></i>
+            </div>
+            <h1 class="text-xl font-black tracking-[0.2em] text-white">M&MSTOCK</h1>
+            <div id="status" class="text-[9px] font-bold text-blue-400 uppercase mt-1 tracking-widest italic">Sincronización en Tiempo Real</div>
+        </div>
+
+        <div class="flex bg-slate-800 p-1 rounded-2xl mb-6 border border-slate-700">
+            <button onclick="setCurrency('USD')" id="btn-usd" class="flex-1 py-2 rounded-xl font-bold text-sm transition-all bg-blue-600 text-white shadow-lg">DÓLAR $</button>
+            <button onclick="setCurrency('EUR')" id="btn-eur" class="flex-1 py-2 rounded-xl font-bold text-sm transition-all text-slate-400">EURO €</button>
+        </div>
+
+        <div class="bg-gradient-to-b from-slate-800/50 to-slate-900/50 p-6 rounded-3xl mb-6 border border-slate-700 text-center shadow-inner">
+            <span id="label-tasa" class="text-slate-500 block text-[10px] font-bold uppercase mb-1 tracking-widest text-opacity-80 font-mono">Tasa Oficial BCV</span>
+            <div class="flex items-center justify-center gap-2">
+                <span id="tasa-val" class="text-4xl font-black text-white italic tracking-tighter">0.0000</span>
+                <span class="text-blue-500 text-lg font-bold uppercase">Bs</span>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
+                <label id="input-label" class="text-[10px] font-black text-blue-400 mb-1 block uppercase italic tracking-tighter">Cantidad Divisa</label>
+                <input type="number" id="divisa" placeholder="0.00" class="w-full bg-transparent text-2xl font-bold outline-none text-white appearance-none">
+            </div>
+            
+            <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 focus-within:border-emerald-500 transition-all shadow-sm">
+                <label class="text-[10px] font-black text-emerald-400 mb-1 block uppercase italic tracking-tighter">Total en Bolívares</label>
+                <input type="number" id="bolivares" placeholder="0.00" class="w-full bg-transparent text-2xl font-bold outline-none text-white appearance-none">
+            </div>
+        </div>
+
+        <div class="mt-6 p-4 bg-indigo-900/10 rounded-2xl border border-indigo-500/20 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Intervención Digital:</span>
+            </div>
+            <span id="tasa-extra" class="text-xs font-black text-indigo-300 tracking-wider font-mono">--.---- Bs</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    let rates = { USD: 0, EUR: 0, PARALELO: 0 };
+    let currentCurrency = 'USD';
+
+    async function fetchData() {
+        try {
+            // Obtenemos los datos directamente de la fuente más fiable
+            const [respBcv, respPara] = await Promise.all([
+                fetch('https://ve.dolarapi.com/v1/dolares'),
+                fetch('https://ve.dolarapi.com/v1/dolares/paralelo')
+            ]);
+
+            const bcvData = await respBcv.json();
+            const paraData = await respPara.json();
+
+            // Extraemos los valores con todos sus decimales
+            rates.USD = bcvData.find(d => d.nombre === "Oficial").promedio;
+            rates.EUR = bcvData.find(d => d.nombre === "Euro").promedio;
+            rates.PARALELO = paraData.promedio;
+
+            updateUI();
+        } catch (e) {
+            document.getElementById('status').innerText = "Error de Datos";
+            console.error(e);
+        }
+    }
+
+    function setCurrency(type) {
+        currentCurrency = type;
+        document.getElementById('btn-usd').className = `flex-1 py-2 rounded-xl font-bold text-sm transition-all ${type === 'USD' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400'}`;
+        document.getElementById('btn-eur').className = `flex-1 py-2 rounded-xl font-bold text-sm transition-all ${type === 'EUR' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400'}`;
+        updateUI();
+        calculateFromDivisa();
+    }
+
+    function updateUI() {
+        const rate = currentCurrency === 'USD' ? rates.USD : rates.EUR;
+        // Mostramos 4 decimales en la tasa para máxima transparencia
+        document.getElementById('tasa-val').innerText = rate.toFixed(4).replace('.', ',');
+        document.getElementById('label-tasa').innerText = `Tasa Oficial BCV (${currentCurrency})`;
+        document.getElementById('input-label').innerText = `Cantidad (${currentCurrency})`;
+        document.getElementById('tasa-extra').innerText = rates.PARALELO.toFixed(2).replace('.', ',') + " Bs";
+    }
+
+    const inDivisa = document.getElementById('divisa');
+    const inBs = document.getElementById('bolivares');
+
+    function calculateFromDivisa() {
+        const rate = currentCurrency === 'USD' ? rates.USD : rates.EUR;
+        if(rate > 0 && inDivisa.value !== "") inBs.value = (parseFloat(inDivisa.value) * rate).toFixed(2);
+        else if (inDivisa.value === "") inBs.value = "";
+    }
+
+    inDivisa.oninput = calculateFromDivisa;
+    inBs.oninput = () => {
+        const rate = currentCurrency === 'USD' ? rates.USD : rates.EUR;
+        if(rate > 0 && inBs.value !== "") inDivisa.value = (parseFloat(inBs.value) / rate).toFixed(2);
+        else if (inBs.value === "") inDivisa.value = "";
+    };
+
+    fetchData();
+</script>
