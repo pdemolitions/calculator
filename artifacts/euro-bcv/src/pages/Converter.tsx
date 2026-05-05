@@ -8,7 +8,7 @@ interface Rates {
   paralelo: number | null;
 }
 
-function CoinsIcon() {
+function CalculatorIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -20,17 +20,24 @@ function CoinsIcon() {
       strokeLinejoin="round"
       className="w-6 h-6 text-white"
     >
-      <circle cx="8" cy="8" r="6" />
-      <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
-      <path d="M7 6h1v4" />
-      <path d="m16.71 13.88.7.71-2.82 2.82" />
+      <rect x="4" y="2" width="16" height="20" rx="2" />
+      <line x1="8" y1="6" x2="16" y2="6" />
+      <line x1="8" y1="10" x2="8" y2="10" strokeWidth="2.5" />
+      <line x1="12" y1="10" x2="12" y2="10" strokeWidth="2.5" />
+      <line x1="16" y1="10" x2="16" y2="10" strokeWidth="2.5" />
+      <line x1="8" y1="14" x2="8" y2="14" strokeWidth="2.5" />
+      <line x1="12" y1="14" x2="12" y2="14" strokeWidth="2.5" />
+      <line x1="16" y1="14" x2="16" y2="14" strokeWidth="2.5" />
+      <line x1="8" y1="18" x2="8" y2="18" strokeWidth="2.5" />
+      <line x1="12" y1="18" x2="12" y2="18" strokeWidth="2.5" />
+      <line x1="16" y1="18" x2="16" y2="18" strokeWidth="2.5" />
     </svg>
   );
 }
 
 export default function Converter() {
   const [rates, setRates] = useState<Rates | null>(null);
-  const [statusText, setStatusText] = useState("Verificando Tasa Real...");
+  const [statusText, setStatusText] = useState("Conversión de Intervención Activa");
   const [statusColor, setStatusColor] = useState("text-blue-400");
   const [currency, setCurrencyState] = useState<Currency>("USD");
   const [divisa, setDivisa] = useState("");
@@ -45,8 +52,8 @@ export default function Converter() {
       if (!resp.ok) throw new Error("API error");
       const data = (await resp.json()) as Rates;
       setRates(data);
-      setStatusText("Sincronización M&MSTOCK ✓");
-      setStatusColor("text-emerald-400");
+      setStatusText("Conversión de Intervención Activa");
+      setStatusColor("text-blue-400");
       if (retryTimer.current) clearTimeout(retryTimer.current);
     } catch {
       setStatusText("Error: Intentando reconectar...");
@@ -102,7 +109,7 @@ export default function Converter() {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }) + " Bs"
-      : "--,-- Bs";
+      : "0,00 Bs";
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -111,14 +118,12 @@ export default function Converter() {
         {/* Header */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-500/20">
-            <CoinsIcon />
+            <CalculatorIcon />
           </div>
           <h1 className="text-xl font-black tracking-[0.2em] text-white uppercase">
             M&amp;MSTOCK
           </h1>
-          <div
-            className={`text-[9px] font-bold uppercase mt-1 tracking-widest italic transition-colors duration-300 ${statusColor}`}
-          >
+          <div className={`text-[9px] font-bold uppercase mt-1 tracking-widest italic transition-colors duration-300 ${statusColor}`}>
             {statusText}
           </div>
         </div>
@@ -133,7 +138,7 @@ export default function Converter() {
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            DÓLAR $
+            USD $
           </button>
           <button
             onClick={() => switchCurrency("EUR")}
@@ -143,12 +148,12 @@ export default function Converter() {
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            EURO €
+            EUR €
           </button>
         </div>
 
         {/* Rate display */}
-        <div className="bg-gradient-to-b from-slate-800/50 to-slate-900/50 p-6 rounded-3xl mb-6 border border-slate-700 text-center shadow-inner">
+        <div className="bg-slate-800/50 p-6 rounded-3xl mb-6 border border-slate-700 text-center relative overflow-hidden">
           <span className="text-slate-500 block text-[10px] font-bold uppercase mb-1 tracking-widest font-mono">
             Tasa Oficial BCV ({currency})
           </span>
@@ -160,7 +165,7 @@ export default function Converter() {
             >
               {formattedRate}
             </span>
-            <span className="text-blue-500 text-xl font-bold uppercase">Bs</span>
+            <span className="text-blue-500 text-xl font-bold uppercase italic">Bs</span>
           </div>
         </div>
 
@@ -168,7 +173,7 @@ export default function Converter() {
         <div className="space-y-4">
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-blue-400 mb-1 block uppercase italic tracking-tighter">
-              Monto ({currency})
+              Monto Divisa
             </label>
             <input
               type="number"
@@ -181,7 +186,7 @@ export default function Converter() {
 
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-emerald-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-emerald-400 mb-1 block uppercase italic tracking-tighter">
-              Resultado Bs
+              Total en Bolívares
             </label>
             <input
               type="number"
@@ -195,13 +200,15 @@ export default function Converter() {
 
         {/* Parallel rate footer */}
         <div className="mt-6 p-4 bg-indigo-900/10 rounded-2xl border border-indigo-500/20 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse" />
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight italic">
-              Intervención Digital:
+          <div className="flex flex-col">
+            <span className="text-[10px] font-bold text-slate-500 uppercase italic">
+              Intervención Digital
+            </span>
+            <span className="text-[8px] text-indigo-400 font-bold uppercase tracking-widest">
+              Derivada Euro/Dólar
             </span>
           </div>
-          <span className="text-sm font-black text-indigo-300 tracking-wider font-mono">
+          <span className="text-lg font-black text-indigo-300 tracking-wider font-mono">
             {formattedParalelo}
           </span>
         </div>
