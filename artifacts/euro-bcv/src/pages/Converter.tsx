@@ -8,7 +8,7 @@ interface Rates {
   paralelo: number | null;
 }
 
-function BankIcon() {
+function CoinsIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -20,20 +20,18 @@ function BankIcon() {
       strokeLinejoin="round"
       className="w-6 h-6 text-white"
     >
-      <line x1="3" y1="22" x2="21" y2="22" />
-      <line x1="6" y1="18" x2="6" y2="11" />
-      <line x1="10" y1="18" x2="10" y2="11" />
-      <line x1="14" y1="18" x2="14" y2="11" />
-      <line x1="18" y1="18" x2="18" y2="11" />
-      <polygon points="12 2 2 7 22 7" />
+      <circle cx="8" cy="8" r="6" />
+      <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
+      <path d="M7 6h1v4" />
+      <path d="m16.71 13.88.7.71-2.82 2.82" />
     </svg>
   );
 }
 
 export default function Converter() {
   const [rates, setRates] = useState<Rates | null>(null);
-  const [statusText, setStatusText] = useState("Datos Oficiales BCV");
-  const [statusColor, setStatusColor] = useState("text-indigo-400");
+  const [statusText, setStatusText] = useState("Verificando Tasa Real...");
+  const [statusColor, setStatusColor] = useState("text-blue-400");
   const [currency, setCurrencyState] = useState<Currency>("USD");
   const [divisa, setDivisa] = useState("");
   const [bolivares, setBolivares] = useState("");
@@ -47,13 +45,13 @@ export default function Converter() {
       if (!resp.ok) throw new Error("API error");
       const data = (await resp.json()) as Rates;
       setRates(data);
-      setStatusText("Sincronizado con BCV ✓");
+      setStatusText("Sincronización M&MSTOCK ✓");
       setStatusColor("text-emerald-400");
       if (retryTimer.current) clearTimeout(retryTimer.current);
     } catch {
-      setStatusText("Reintentando conexión...");
+      setStatusText("Error: Intentando reconectar...");
       setStatusColor("text-amber-400");
-      retryTimer.current = setTimeout(fetchRates, 5000);
+      retryTimer.current = setTimeout(fetchRates, 3000);
     }
   }, []);
 
@@ -113,7 +111,7 @@ export default function Converter() {
         {/* Header */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mb-3 shadow-lg shadow-blue-500/20">
-            <BankIcon />
+            <CoinsIcon />
           </div>
           <h1 className="text-xl font-black tracking-[0.2em] text-white uppercase">
             M&amp;MSTOCK
@@ -170,7 +168,7 @@ export default function Converter() {
         <div className="space-y-4">
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-blue-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-blue-400 mb-1 block uppercase italic tracking-tighter">
-              Cantidad ({currency})
+              Monto ({currency})
             </label>
             <input
               type="number"
@@ -183,7 +181,7 @@ export default function Converter() {
 
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 focus-within:border-emerald-500 transition-all shadow-sm">
             <label className="text-[10px] font-black text-emerald-400 mb-1 block uppercase italic tracking-tighter">
-              Total Bolívares
+              Resultado Bs
             </label>
             <input
               type="number"
