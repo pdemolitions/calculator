@@ -101,6 +101,7 @@ export default function Converter() {
   const [draftUsd, setDraftUsd] = useState(String(config.usd));
 
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeRate =
     calcMode === "INTERVENCION"
@@ -121,6 +122,9 @@ export default function Converter() {
       setLiveUsd(data.usd);
       setLiveEur(data.eur);
       if (retryTimer.current) clearTimeout(retryTimer.current);
+      const now = new Date();
+      const hhmm = now.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" });
+      setStatusText(`Actualizado ${hhmm}`);
     } catch {
       setStatusText("Reconectando...");
       retryTimer.current = setTimeout(fetchRates, 3000);
@@ -129,7 +133,11 @@ export default function Converter() {
 
   useEffect(() => {
     fetchRates();
-    return () => { if (retryTimer.current) clearTimeout(retryTimer.current); };
+    refreshTimer.current = setInterval(fetchRates, 5 * 60 * 1000);
+    return () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      if (refreshTimer.current) clearInterval(refreshTimer.current);
+    };
   }, [fetchRates]);
 
   // ── Conversion ─────────────────────────────────────────────────────────
